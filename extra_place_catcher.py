@@ -88,17 +88,27 @@ def calc_extra_place_probability(back_odds, all_odds_in_race):
     return round(min(1.0, max(0.0, adjusted)) * 100, 2)
 
 
+def calc_expected_value(profit_on_5th, ep_probability, qualifying_loss):
+    """Calculate expected value assuming only profitable outcome is finishing exactly 5th.
+    Expected Value = (Profit on 5th - QL) * EP_Probability + (-QL) * (1 - EP_Probability)
+                   = Profit on 5th * EP_Probability - QL
+    """
+    ep_prob_decimal = ep_probability / 100.0
+    expected_value = profit_on_5th * ep_prob_decimal - qualifying_loss
+    return round(expected_value, 2)
+
+
 def print_summary(merged_data):
     print("\n Extra Place Opportunity Table (£1000 lay bankroll):\n")
     print(f"{'Rank':>4} | {'Race':<30} | {'Runner':<22} | {'Back':<6} | {'LayW':<6} | {'LayPlc':<7} | "
           f"{'LayW £':<7} | {'LayPlc £':<9} | {'Liab(£)':<9} | {'QL(£)':<7} | {'Rating':<7} | "
-          f"{'P5th(£)':<9} | {'EP Prob (dec)':<8} | Avail | XPlace")
-    print("-" * 200)
+          f"{'P5th(£)':<9} | {'EP Prob (dec)':<8} | {'Expected Value (£)':<18} | Avail | XPlace")
+    print("-" * 220)
     for entry in merged_data:
         print(f"{entry['Rank']:>4} | {entry['Race']:<30} | {entry['Runner']:<22} | {entry['Back Odds']:<6.2f} | {entry['Lay Win Odds']:<6.2f} | {entry['Lay Place Odds']:<7.2f} | "
               f"{entry['Lay Win Stake (£)']:<7.2f} | {entry['Lay Place Stake (£)']:<9.2f} | {entry['Total Liability (£)']:<9.2f} | "
               f"{entry['Qualifying Loss (£)']:<7.2f} | {entry['Bet Rating']:<7.1f} | "
-              f"{entry['Profit on 5th (£)']:<9.2f} | {entry['EP Probability']:<8.2f} | {entry['Available']}   | {entry['Extra Place']}")
+              f"{entry['Profit on 5th (£)']:<9.2f} | {entry['EP Probability']:<8.2f} | {entry['Expected Value (£)']:<18.2f} | {entry['Available']}   | {entry['Extra Place']}")
 
 
 if __name__ == "__main__":
@@ -157,9 +167,24 @@ if __name__ == "__main__":
     for entry in temp_data:
         entry["Bet Rating"] = calc_bet_rating(entry["Qualifying Loss (£)"], max_ql, min_ql)
         entry["EP Probability"] = calc_extra_place_probability(entry["Back Odds"], all_back_odds)
+        entry["Expected Value (£)"] = calc_expected_value(
+            entry["Profit on 5th (£)"],
+            entry["EP Probability"],
+            entry["Qualifying Loss (£)"]
+        )
         merged_data.append(entry)
 
-    merged_data.sort(key=lambda x: x["Bet Rating"], reverse=True)
+    # Sort by Bet Rating (descending), then by EP Probability (descending) for ties when Bet Rating is 100
+    def sort_key(entry):
+        bet_rating = entry["Bet Rating"]
+        if bet_rating == 100.0:
+            # For Bet Rating 100, use EP Probability as tiebreaker (higher is better)
+            return (bet_rating, entry["EP Probability"])
+        else:
+            # For other Bet Ratings, only sort by Bet Rating
+            return (bet_rating, 0)
+    
+    merged_data.sort(key=sort_key, reverse=True)
     for i, entry in enumerate(merged_data, 1):
         entry["Rank"] = i
 
